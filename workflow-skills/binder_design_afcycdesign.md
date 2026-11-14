@@ -99,7 +99,39 @@ Submit the binder design job with the validated target structure.
 | `num_recycles` | 0 | Number of AlphaFold recycles |
 | `num_models` | 2 | Number of AF2 models to use |
 | `ipae_threshold` | 0.15 | Interface PAE quality threshold (0.11 for strict) |
+| `seed` | null | Random seed; required when `num_designs` > 1 |
+| `num_designs` | 1 | Designs per job; **above 1 uses the batched fast path** |
 | `job_name` | null | Optional name for tracking |
+
+**Batched design (use this for any multi-design run).**
+Set `num_designs > 1` and the AlphaFold model is built once and reused for
+every design in the job, instead of once per design. Seeds run
+`seed .. seed+num_designs-1`, and `output_file` is treated as a directory.
+
+Measured on an A100, PCSK9 crop (107 residues), 14-mer binder, 10 designs:
+
+| mode | s/design | vs baseline |
+|------|----------|-------------|
+| one process per design, no XLA cache | 241.7 | baseline |
+| one process per design, XLA cache | 169 | -30% |
+| **batched + XLA cache** | **143** | **-41%** |
+
+Output is **bit-identical** to one-process-per-design: same sequence, same
+pLDDT / iPAE / iPTM / pTM / i_con / loss, and every atom to 0.0 A. Verify on
+your own target with `results/afcyc_campaign/validate_batch.py` before trusting
+it for a campaign.
+
+Two separate mechanisms, and they compose:
+- The **persistent XLA compilation cache** (`scripts/gpu_utils.py`, on by
+  default, dir from `$CYCPEP_JAX_CACHE`) amortises compilation *across*
+  processes and *across* targets. Set `CYCPEP_JAX_CACHE=""` to disable.
+- **Batching** amortises model construction *within* one
+  `(target, binder_len)` pair, which is the unit an AlphaFold model is built
+  for. Changing either the target or the binder length needs a new process;
+  the cache then supplies the already-compiled kernels.
+
+Constraints: `binder_seq` is not supported with `num_designs > 1` (each design
+restarts fresh), and an explicit `seed` is required so the run is reproducible.
 
 **Optimizer Options:**
 - `pssm_semigreedy` (recommended): PSSM-guided semi-greedy optimization
@@ -520,6 +552,47 @@ Design a binder starting from sequence "RVKDGYPFAA" for @target.pdb
 ```
 Design a high-quality binder for @target.pdb with iPAE threshold 0.11
 ```
+
+### Many Designs Against One Target (batched)
+```
+Design 50 14-mer cyclic binders for @target.pdb from seed 1000
+```
+→ one job, model built once, ~41% faster than 50 separate jobs
+
+### Multi-Target Campaigns
+
+For several targets at once, drive it from a JSON spec with
+`workflow-skills/scripts/afcycdesign/batch_design_runner.py`. The driver is
+target-agnostic: it chunks work by `(target, binder_len)`, spreads chunks over
+the available GPUs, writes one record per design, and resumes by skipping
+designs that already have a record.
+
+```bash
+python workflow-skills/scripts/afcycdesign/batch_design_runner.py \
+    --spec campaign.json --container <container_id> --dry-run
+```
+
+```json
+{
+  "output_dir": "designs",
+  "chunk": 25,
+  "gpus": [0, 1],
+  "targets": {
+    "my_target": {
+      "pdb": "targets/my_target.pdb",
+      "chain": "A",
+      "hotspots": [12, 15, 19],
+      "lengths": [14, 16],
+      "n_per_length": 500,
+      "seed_base": 10000
+    }
+  }
+}
+```
+
+Seeds are `seed_base + binder_len*1000 + index`, which keeps them unique across
+lengths as long as `n_per_length` stays under 1000. Run `--dry-run` first to
+see the chunk plan without spending GPU time.
 
 ## Recommended Parameters
 
