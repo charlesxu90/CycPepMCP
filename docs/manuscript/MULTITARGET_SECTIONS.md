@@ -41,7 +41,7 @@ The dominant source of variance was the target, not the protocol. Within the
 AfCycDesign campaign alone, run under identical settings, the fraction of designs
 reaching the *Acceptable* tier (re-predicted pLDDT > 0.70 and iPAE < 0.30) ranged
 from 81.0% for RbtA to 0% for PCSK9 (Figure 5A, Extended Data Fig. 5a,b). The
-RFpeptides campaign spanned a similar range on its own panel, from 5.2% for MDM2
+RFpeptides campaign spanned a similar range on its own panel, from 15.0% for MDM2
 to 0% for PD-L1 (Figure 5B, Extended Data Fig. 6d,e). PCSK9 yielded no acceptable
 design in 1,000 attempts, with a best-case iPAE of 0.329; we report this as a
 negative result rather than a run failure, since the pipeline completed normally
@@ -83,9 +83,16 @@ substantial surface did not imply a confident predicted complex (Extended Data
 Fig. 6a,c,d). PD-L1 illustrates the point directly: it produced more
 physics-passing designs than any other target (130 of 500) while yielding none
 that also satisfied the structural thresholds. Across the entire 2,000-design
-panel only two designs satisfied both sets of criteria, one against MDM2 and one
-against GABARAP, and both clear the interface-energy threshold by less than two
-of their own replicate standard deviations, so both are marginal. Interface
+panel four designs satisfied both sets of criteria, three against MDM2 and one
+against GABARAP, and every one of the four is marginal on at least one
+criterion: three clear the interface-energy threshold by less than two of their
+own replicate standard deviations, and the fourth, which clears it by a wide
+margin (−35.24 ± 0.18 REU), clears contact molecular surface by 1.4 Å² and
+aggregation propensity by 1.1, each less than one replicate standard deviation.
+Of the two structural criteria, only pLDDT binds at these thresholds: the
+highest interface PAE among the 83 designs with pLDDT > 0.70 is 0.282, so the
+iPAE < 0.30 criterion excludes none of them, and the structural pass is decided
+by predicted confidence alone. Interface
 energetics were computed in three independent replicates (6,000 evaluations) for
 this reason; replicate spread is modest for aggregation propensity and contact
 surface but non-negligible for interface energy (median SD 0.53–0.94 REU, with
@@ -93,10 +100,13 @@ individual designs exceeding 6 REU), and single-replicate values should not be
 compared at finer resolution than a few REU.
 
 Where no design clears a gate, the measured tail still constrains how much
-sampling would be required to reach one. Extrapolating each arm's yield curve to
-its acceptance threshold indicates that 10 jointly passing RFpeptides designs
-would require of order 5,000 attempts for MDM2 and GABARAP but approximately
-1.4 × 10^5 for PD-L1 (Extended Data Fig. 6g), and that 10 AfCycDesign designs
+sampling would be required to reach one. For RFpeptides the informative axis is
+pLDDT, since interface PAE excludes no design at its own threshold; sweeping
+pLDDT against the fixed physics criteria, the two arms that reach the gate imply
+approximately 1,700 attempts for MDM2 and 5,000 for GABARAP per 10 jointly
+passing designs, while extrapolating the measured tails of the two that do not
+gives of order 3.7 × 10^4 for PD-L1 and 7.4 × 10^4 for MCL1 (Extended Data
+Fig. 6g). On the same construction, 10 AfCycDesign designs
 below iPAE 0.20 would require approximately 1,000 attempts for Bcl-xL and RbtA
 against 2.3 × 10^5 for PCSK9 (Extended Data Fig. 5, sampling-yield panel). These
 projections assume the measured log-linear tail continues to the gate and should
@@ -226,7 +236,12 @@ workflow–target arms and does not license a direct ranking of protocols.
 **Scoring basis.** Structural confidence is the common basis of comparison between
 the two peptide-backbone workflows. For RFpeptides, designs were scored by
 AfCycDesign re-prediction and counted as passing the structural criteria at
-iPAE < 0.20 and pLDDT > 0.70. For AfCycDesign, designs were classified on Step-6
+iPAE < 0.30 and pLDDT > 0.70, the same pair applied to AfCycDesign, so that the
+two backbone workflows are held to one structural standard. The saved
+RFpeptides production runs selected at iPAE < 0.20; that historical setting is
+recorded in each run's `pipeline_config.json` and is unchanged, and the
+threshold revision is a reanalysis of the saved designs rather than a re-run
+(Supplementary Note 6.8). For AfCycDesign, designs were classified on Step-6
 re-predicted values only; the design-time metrics are the optimizer's own
 objective and are correspondingly optimistic, and the *Acceptable* tier
 corresponds to pLDDT > 0.70 and iPAE < 0.30. Design-time and re-predicted metrics
@@ -293,16 +308,15 @@ structure exports are distributed with the code.
 
 **Supplementary Table 6.1 | Multi-target benchmark of the RFpeptides and
 AfCycDesign workflows.** Medians over 500 designs per arm, best single design in
-parentheses. Passing denotes the structural criteria only (RFpeptides,
-iPAE < 0.20 and pLDDT > 0.70; AfCycDesign *Acceptable*, iPAE < 0.30 and
-pLDDT > 0.70).
+parentheses. Passing denotes the structural criteria only, iPAE < 0.30 and
+pLDDT > 0.70 for both workflows (the AfCycDesign *Acceptable* tier).
 
 | Workflow | Target (length) | pLDDT median (max) | iPAE median (min) | Passing designs |
 |---|---|---|---|---|
-| RFpeptides | MDM2 | 0.550 (0.918) | 0.353 (0.099) | 26/500 (5.2%) |
-| | MCL1 | 0.469 (0.845) | 0.463 (0.169) | 1/500 (0.2%) |
+| RFpeptides | MDM2 | 0.550 (0.918) | 0.353 (0.099) | 75/500 (15.0%) |
+| | MCL1 | 0.469 (0.845) | 0.463 (0.169) | 3/500 (0.6%) |
 | | PD-L1 | 0.383 (0.649) | 0.578 (0.336) | 0/500 (0%) |
-| | GABARAP | 0.403 (0.872) | 0.536 (0.164) | 1/500 (0.2%) |
+| | GABARAP | 0.403 (0.872) | 0.536 (0.164) | 5/500 (1.0%) |
 | AfCycDesign | RbtA (14) | 0.848 (0.911) | 0.261 (0.204) | 405/500 (81.0%) |
 | | RbtA (16) | 0.834 (0.923) | 0.270 (0.195) | 375/500 (75.0%) |
 | | Bcl-xL (14) | 0.514 (0.951) | 0.503 (0.200) | 60/500 (12.0%) |
@@ -363,7 +377,7 @@ SAP < 35 and CMS > 300 Å².
 
 | Target | ddG median (best) | Median ddG SD | SAP median | CMS median | Passing physics | Passing physics and structure |
 |---|---|---|---|---|---|---|
-| MDM2 | −21.53 (−41.67) | 0.81 | 22.03 | 268.55 | 16/500 | 1/500 |
+| MDM2 | −21.53 (−41.67) | 0.81 | 22.03 | 268.55 | 16/500 | 3/500 |
 | MCL1 | −22.61 (−47.06) | 0.53 | 22.20 | 281.21 | 83/500 | 0/500 |
 | PD-L1 | −25.55 (−124.08) | 0.54 | 26.56 | 311.82 | 130/500 | 0/500 |
 | GABARAP | −12.72 (−35.86) | 0.94 | 16.26 | 194.09 | 2/500 | 1/500 |
@@ -479,6 +493,48 @@ the best design of each arm, with their targets and a per-file inventory, are
 distributed with the code; chain assignments differ between the Rosetta and
 re-predicted complexes as described in Methods.
 
+#### 6.8 RFpeptides structural-threshold revision
+
+The analysis reported here applies iPAE < 0.30 and pLDDT > 0.70 to RFpeptides,
+the same structural criteria used for AfCycDesign, so that the two
+backbone-design workflows are compared on one standard. The saved production
+runs selected at iPAE < 0.20 with ddG < −30 REU, SAP < 35 and CMS > 300 Å², as
+recorded in each run's `pipeline_config.json`; those runs, their Stage-5
+selections and their clustering records are unchanged. All 2,000 saved designs
+were rescored from the recomputed PyRosetta replicate means. No design was
+regenerated.
+
+**Supplementary Table 6.5 | Effect of the structural-threshold revision.**
+Structural passes require both criteria; joint passes additionally require the
+three physics criteria, which are identical under both settings.
+
+| Target | Structural passes, iPAE < 0.20 | Structural passes, iPAE < 0.30 | Joint passes |
+|---|---|---|---|
+| MDM2 | 26/500 (5.2%) | 75/500 (15.0%) | 1 → 3 |
+| MCL1 | 1/500 (0.2%) | 3/500 (0.6%) | 0 → 0 |
+| PD-L1 | 0/500 (0%) | 0/500 (0%) | 0 → 0 |
+| GABARAP | 1/500 (0.2%) | 5/500 (1.0%) | 1 → 1 |
+| Total | 28/2,000 (1.40%) | 83/2,000 (4.15%) | 2 → 4 |
+
+The two newly joint-passing MDM2 designs are `epitope_155` (iPAE 0.260,
+pLDDT 0.702, ddG −30.80 ± 1.68 REU) and `epitope_424` (iPAE 0.262, pLDDT 0.702,
+ddG −35.24 ± 0.18 REU). Both sit immediately above the pLDDT cut-off, and
+`epitope_424` clears contact molecular surface by 1.4 Å² and aggregation
+propensity by 1.1, each within one replicate standard deviation, so its wide
+interface-energy margin should not be read as overall robustness. The
+previously passing MDM2 `epitope_187` and GABARAP `epitope_357` remain
+acceptable, and the exported representative structure of each arm is unchanged.
+
+Relaxing interface PAE therefore raises structural yield without bringing the
+structural and physics filters into agreement. It also removes interface PAE
+from the acceptance altogether on this panel: every design with pLDDT > 0.70
+has iPAE below 0.282, so the structural pass is decided by pLDDT alone, and the
+two criteria should not be presented as independent evidence. The central
+configuration additionally carries per-target thresholds taken from the
+RFpeptides paper (GABARAP iPAE < 0.13, PD-L1 and RbtA < 0.40, MDM2
+ddG < −50 REU); those were not applied by the production runs and are not
+applied here, and under them no design in the panel passes jointly.
+
 ---
 
 ## 5. Extended Data figure captions
@@ -515,15 +571,20 @@ re-predicted complexes as described in Methods.
 > 12-residue macrocycle and is treated as a minimization artifact. Medians and
 > interquartile ranges are computed over the whole arm, including designs outside
 > the plotted range. **g**, Designs clearing both the physics and the structural
-> criteria as the interface PAE cut-off is swept toward the gate at 0.20, with
-> the remaining criteria held fixed; solid lines are measured, dashed lines are
+> criteria as the pLDDT cut-off is swept toward the gate at 0.70, with the
+> physics criteria held fixed; solid lines are measured, dashed lines are
 > log-linear extrapolations, and the legend gives the sampling depth each arm's
-> tail implies for 10 jointly passing designs. Asterisks mark the two arms whose
-> Rosetta and AlphaFold stages did not see the same target, so that their joint
-> curve combines metrics from two different complexes. **h**, Highest-composite
-> design of each target on the recomputed metrics, with the criteria it clears.
-> Across the whole panel only two designs clear both sets of criteria, one
-> against MDM2 and one against GABARAP.
+> tail implies for 10 jointly passing designs. pLDDT rather than interface PAE
+> is swept because every design with pLDDT > 0.70 already clears iPAE < 0.30
+> (highest such value 0.282), so interface PAE excludes no design at the gate
+> and the curve's value there is the joint acceptance count. Asterisks mark the
+> two arms whose Rosetta and AlphaFold stages did not see the same target, so
+> that their joint curve combines metrics from two different complexes.
+> **h**, Highest-composite design of each target on the recomputed metrics, with
+> the criteria it clears. The composite ranks within an arm and has no gate of
+> its own, so the design at the top of an arm need not be one that clears both
+> sets of criteria: four designs do so across the whole panel, three against
+> MDM2 and one against GABARAP.
 
 > **Extended Data Fig. 7 | HELM-GPT three-target permeability campaign.**
 > Approximately 11,000 unique parseable macrocycles per target, of which the top
