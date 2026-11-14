@@ -162,6 +162,59 @@ def configure_thresholds(target: str) -> None:
     THRESHOLD_LABELS['cms']   = paper['cms'][1]
     THRESHOLD_LABELS['plddt'] = paper['plddt'][1]
 
+# Which candidate population the current figures describe. Set by
+# classify_population() and stamped onto every panel so a distribution can
+# never be read against gates it was not filtered by.
+POPULATION = {
+    'label': 'pre-filter',
+    'definition': 'all successfully re-predicted candidates',
+}
+
+POPULATION_DEFINITIONS = {
+    'pre-filter': 'all successfully re-predicted candidates',
+    'post-filter': 'candidates passing all acceptance gates',
+    'final': 'selected cluster representatives',
+}
+
+
+def classify_population(df, override=None) -> str:
+    """Decide whether df is the pre-filter, post-filter, or final population.
+
+    Determined from the data itself against the active gates, so the label
+    cannot drift from what is actually plotted. ``override`` forces a label
+    for sets this cannot distinguish (e.g. cluster representatives).
+    """
+    if override:
+        POPULATION['label'] = override
+        POPULATION['definition'] = POPULATION_DEFINITIONS.get(override, '')
+        return override
+
+    gates = []
+    if 'iPAE' in df.columns:
+        gates.append(df['iPAE'] < QUALITY_THRESHOLDS['ipae_acceptable'])
+    if 'pLDDT' in df.columns:
+        gates.append(df['pLDDT'] > QUALITY_THRESHOLDS['plddt_acceptable'])
+    if 'ddg' in df.columns:
+        gates.append(df['ddg'] < QUALITY_THRESHOLDS['ddg_acceptable'])
+
+    if not gates:
+        label = 'pre-filter'
+    else:
+        passing = gates[0]
+        for g in gates[1:]:
+            passing = passing & g
+        label = 'post-filter' if bool(passing.all()) else 'pre-filter'
+
+    POPULATION['label'] = label
+    POPULATION['definition'] = POPULATION_DEFINITIONS[label]
+    return label
+
+
+def population_tag() -> str:
+    """Short label for inclusion in a panel's stat box."""
+    return POPULATION['label'].upper()
+
+
 # RFpeptides pipeline stages
 PIPELINE_STAGES = [
     'Stage 1: Backbone Generation',
@@ -182,7 +235,15 @@ def save_for_pub(fig, path, bbox_inches='tight'):
 
     Pass ``bbox_inches=None`` for figures whose page must stay at the exact
     authored mm size rather than being cropped to the drawn content.
+
+    Every saved figure carries a footer naming the candidate population it
+    shows, so gate lines drawn on a pre-filter distribution cannot be mistaken
+    for an accepted set.
     """
+    fig.text(0.5, 0.005,
+             f"Population shown: {POPULATION['label']} "
+             f"({POPULATION['definition']}).",
+             ha='center', va='bottom', fontsize=5, style='italic')
     return save_pdf(fig, path, bbox_inches=bbox_inches)
 
 
@@ -358,7 +419,7 @@ def plot_violin_strip(values, title, ylabel, thresholds, higher_is_better=True,
 
     median = np.median(values)
     mean = np.mean(values)
-    stat_box(ax, f'n={len(values)}\nmedian={median:.2f}\nmean={mean:.2f}')
+    stat_box(ax, f'{population_tag()}\nn={len(values)}\nmedian={median:.2f}\nmean={mean:.2f}')
 
     ax.set_title(title, fontsize=TITLE_FONTSIZE, pad=4)
     ax.set_ylabel(ylabel)
@@ -400,7 +461,7 @@ def _plot_violin_strip_ax(ax, values, title, ylabel, thresholds, higher_is_bette
 
     median = np.median(values)
     mean = np.mean(values)
-    stat_box(ax, f'n={len(values)}\nmed={median:.2f}\nmean={mean:.2f}')
+    stat_box(ax, f'{population_tag()}\nn={len(values)}\nmed={median:.2f}\nmean={mean:.2f}')
 
     ax.set_title(title, fontsize=TITLE_FONTSIZE, pad=4)
     ax.set_ylabel(ylabel)
@@ -779,6 +840,9 @@ def create_separate_figures(results_dir: str, output_prefix: str = None,
 
     set_pub_plot_context(context="talk")
     df = load_design_metrics(results_dir)
+    classify_population(df)
+    print(f"Population shown: {POPULATION['label']} "
+          f"({POPULATION['definition']}), n={len(df)}")
     if df.empty:
         print("Error: No design metrics found in", results_dir)
         return None
@@ -825,6 +889,9 @@ def create_merged_figure(results_dir: str, output_prefix: str = None,
 
     set_pub_plot_context(context="talk")
     df = load_design_metrics(results_dir)
+    classify_population(df)
+    print(f"Population shown: {POPULATION['label']} "
+          f"({POPULATION['definition']}), n={len(df)}")
     if df.empty:
         print("Error: No design metrics found in", results_dir)
         return None

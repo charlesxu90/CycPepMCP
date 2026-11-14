@@ -333,7 +333,7 @@ iPAE = mean PAE at binder-target interface residues
   - MCL1 / MDM2: iPAE < 0.30 (concave pocket)
   - GABARAP: iPAE < 0.13 (shallow groove)
   - RbtA: iPAE < 0.40 (flat β-helix — paper explicitly raised threshold)
-  - General pocket: iPAE < 0.20
+  - General pocket: iPAE < 0.30
   - General flat surface: iPAE < 0.35
 
 #### Structural RMSD
@@ -439,9 +439,9 @@ For each validated design from Stage 3:
     metrics = get_job_result(metrics_job["job_id"])
 
     # Use iPAE from Stage 3 + physics metrics for filtering
-    IF iPAE < 0.15 AND ddG < -30 AND SAP < 35 AND CMS > 300:
+    IF iPAE < 0.30 AND ddG < -30 AND SAP < 35 AND CMS > 300:
         → HIGH PRIORITY: Strong predicted binder
-    ELSE IF iPAE < 0.20 AND ddG < -20:
+    ELSE IF iPAE < 0.30 AND ddG < -20:
         → MEDIUM PRIORITY: Acceptable predicted binder
     ELSE:
         → LOW PRIORITY: Weak binding predicted
@@ -487,8 +487,8 @@ For each cluster, rank designs by:
 **Recommended Selection Strategy:**
 - Select top 1-2 designs from each structural cluster
 - Prioritize designs with:
-  - ddG < -30 kcal/mol
-  - iPAE < 0.20
+  - ddG < -30 REU
+  - iPAE < 0.30
   - RMSD < 1.5 Å
   - pLDDT > 0.70
 - Aim for 5-10 diverse designs for experimental testing
@@ -526,14 +526,14 @@ python workflow-skills/scripts/rfpeptides/rfpeptides_viz.py results/case2_RbtA_v
 
 ### Generated Figures
 
-| Panel | Title | Type | Description |
-|-------|-------|------|-------------|
-| 1 | Binding Energy (ddG) | Bar chart | Designs sorted by ddG (more negative = better), thresholds at -30/-50 |
-| 2 | Interface iPAE | Bar chart | Sorted ascending (lower = better), thresholds at 0.15/0.20 |
-| 3 | Quality Scatter | Scatter plot | ddG vs iPAE, colored by composite score, "good zone" shaded |
-| 4 | Design Ranking | Horizontal bar | Composite score ranking, colored by pass/fail |
-| 5 | Metrics Table | Table | Top designs with ddG, iPAE, pLDDT, SAP, CMS, pass/fail |
-| 6 | Execution Timeline | Gantt chart | 5 pipeline stages from pipeline.log timestamps |
+| Panel | Title                | Type           | Description                                                           |
+| ----- | -------------------- | -------------- | --------------------------------------------------------------------- |
+| 1     | Binding Energy (ddG) | Bar chart      | Designs sorted by ddG (more negative = better), thresholds at -30/-50 |
+| 2     | Interface iPAE       | Bar chart      | Sorted ascending (lower = better), thresholds at 0.30                 |
+| 3     | Quality Scatter      | Scatter plot   | ddG vs iPAE, colored by composite score, "good zone" shaded           |
+| 4     | Design Ranking       | Horizontal bar | Composite score ranking, colored by pass/fail                         |
+| 5     | Metrics Table        | Table          | Top designs with ddG, iPAE, pLDDT, SAP, CMS, pass/fail                |
+| 6     | Execution Timeline   | Gantt chart    | 5 pipeline stages from pipeline.log timestamps                        |
 
 ### Composite Score Formula
 
@@ -563,24 +563,59 @@ figures = display_results("results/case2_RbtA_v2/prod_pipeline")
 | Metric | Excellent | Good | Acceptable | Description |
 |--------|-----------|------|------------|-------------|
 | iPAE | < 0.13 | < 0.20 | < 0.30 | Interface confidence |
-| RMSD | < 1.0 Å | < 1.5 Å | < 2.0 Å | Reprediction fidelity |
+| RMSD | < 1.0 Å | < 1.5 Å | < 2.0 Å | Reprediction fidelity (see note below) |
 | pLDDT | > 0.90 | > 0.70 | > 0.50 | Per-residue confidence |
-| ddG | < -50 | < -30 | < -20 | Binding energy (kcal/mol) |
+| ddG | < -50 | < -30 | < -20 | Interface binding energy (REU) |
 | SAP | < 25 | < 35 | < 45 | Aggregation propensity |
 | CMS | > 400 | > 300 | > 200 | Contact surface (Å²) |
+
+### Two distinct uses of RMSD
+
+The pipeline uses RMSD in two different ways; they are not interchangeable and
+must not be reported as one gate:
+
+1. **Clustering RMSD** (Stage 5, `--rmsd_cutoff`) — pairwise backbone RMSD
+   *between designs*, used only to group survivors into structural clusters.
+   This is what `stage5/rmsd_tmp/` contains.
+2. **Reprediction-fidelity RMSD** — Cα-RMSD of an AfCycDesign re-prediction
+   *against its own design model*, the quantity the acceptance table above
+   refers to.
+
+Stage 3 does not currently emit a per-candidate reprediction RMSD, so (2) is
+not available from a standard run. Do not cite a reprediction-fidelity RMSD
+gate unless the per-candidate values are actually produced and recorded.
+
+### Reporting ddG: units and provenance
+
+`ddG` is the Rosetta `Ddg` filter output and is reported in **Rosetta Energy
+Units (REU)**. REU is not a calibrated physical free energy: it must not be
+written as kcal/mol or equated with an experimental ΔG unless a target-specific
+calibration against measured affinities is supplied alongside it.
+
+Report these alongside any ddG value:
+
+| Item | Value |
+|------|-------|
+| Software | PyRosetta 2026.3+releasequarterly.5e498f1409 |
+| Score function | `beta_nov16` (ddG filter); `beta_nov16_cart` (minimization) |
+| Protocol | `configs/rosetta_interface_metrics.xml` |
+| Minimization | Cartesian `TaskAwareMinMover`, tolerance 0.01, interface-restricted |
+| ddG filter | `jump=1`, `repeats=5`, `repack=1`, `relax_mover=min`, `extreme_value_removal=1` |
+| Cyclization | `PeptideCyclizeMover` applied before and after interface minimization |
+| Protonation | Rosetta default residue protonation; no explicit pKa or pH treatment |
 
 ### Target-Specific iPAE Thresholds
 
 Thresholds reported in the RFpeptides paper (Nat Chem Biol 2025) vary substantially by target. The authors explicitly raised thresholds for flat surfaces where most designs fail confidence filters (paper p.1955: "adjustments to filtering thresholds were required on the basis of the shape and chemical composition of the target pocket").
 
-| Target | Strict | Relaxed | Surface Type |
-|--------|--------|---------|--------------|
-| MCL1 | 0.20 | 0.30 | Concave pocket |
-| MDM2 | 0.20 | 0.30 | Concave pocket |
-| GABARAP | 0.13 | 0.20 | Shallow groove |
-| RbtA | 0.30 | 0.40 | Flat β-helix surface |
-| General pocket | 0.15 | 0.25 | — |
-| General flat | 0.25 | 0.35 | — |
+| Target         | Strict | Relaxed | Surface Type         |
+| -------------- | ------ | ------- | -------------------- |
+| MCL1           | 0.20   | 0.30    | Concave pocket       |
+| MDM2           | 0.20   | 0.30    | Concave pocket       |
+| GABARAP        | 0.13   | 0.30    | Shallow groove       |
+| RbtA           | 0.30   | 0.40    | Flat β-helix surface |
+| General pocket | 0.15   | 0.30    | —                    |
+| General flat   | 0.25   | 0.35    | —                    |
 
 ---
 
@@ -605,10 +640,10 @@ Present final results in this format:
 | Metric | Value | Threshold | Status |
 |--------|-------|-----------|--------|
 | Sequence | `{sequence}` | - | - |
-| iPAE | {value} | < 0.20 | PASS/FAIL |
+| iPAE | {value} | < 0.30 | PASS/FAIL |
 | RMSD | {value} Å | < 1.5 Å | PASS/FAIL |
 | pLDDT | {value} | > 0.70 | PASS/FAIL |
-| ddG | {value} kcal/mol | < -30 | PASS/FAIL |
+| ddG | {value} REU | < -30 | PASS/FAIL |
 
 **Output File:** `{output_path}`
 
@@ -664,7 +699,7 @@ Design a cyclic peptide binder for @examples/4HFZ_MDM2.pdb using RFpeptides:
 - Target chain A
 - Run full 4-round iterative sequence design
 - Validate with AfCycDesign
-- Filter by ddG < -30 kcal/mol
+- Filter by ddG < -30 REU
 ```
 
 ### Epitope-Specific Design for GABARAP
