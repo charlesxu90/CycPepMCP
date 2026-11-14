@@ -1,0 +1,42 @@
+title: CycPepMCP
+description: Democratizing cyclic peptide design with agentic AI
+url: "https://charlesxu90.github.io"
+baseurl: "/CycPepMCP"
+
+theme: just-the-docs
+
+color_scheme: light
+search_enabled: true
+
+aux_links:
+  "GitHub": "https://github.com/charlesxu90/CycPepMCP"
+aux_links_new_tab: true
+
+nav_enabled: true
+
+footer_content: "Copyright &copy; 2026 Charles XU. Distributed under the <a href=\"https://github.com/charlesxu90/CycPepMCP/blob/main/LICENSE\">MIT License</a>."
+
+callouts:
+  note:
+    title: Note
+    color: blue
+  warning:
+    title: Warning
+    color: red
+  tip:
+    title: Tip
+    color: green
+
+# Working notes and manuscript material live in docs/ but are NOT part of the
+# published site. Anything listed here is never copied into _site. Add new
+# private notes to this list, or keep them outside docs/.
+exclude:
+  - manuscript/
+  - benchmark_plan.md
+  - si_cycpepmcp.md
+  - "CycPepMCP_Benchmark_and_Agent_Evaluation_Plan.docx"
+  - "Dataset Source Survey for PD-1_PD-L1 and MDM2_p53 Predictive Modeling.md"
+  - "HELM-GPT Target-Specific Benchmark Plan for CycPepMCP.md"
+  - Gemfile
+  - Gemfile.lock
+  - vendor/

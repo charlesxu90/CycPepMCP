@@ -1,42 +1,24 @@
 skills:
-  cycpep_design:
-    description: Design cyclic peptides with various cyclization strategies
-    file_path: workflow-skills/cycpep_design.md
+  binder_design_rfpeptides:
+    description: Cyclic peptide binder design with the full RFpeptides protocol (backbone generation, iterative sequence design, DL validation, physics filtering, clustering)
+    file_path: workflow-skills/binder_design_rfpeptides.md
     required_mcps:
-    - cycpep_design_mcp
-    - cycpep_struct_mcp
-  nnaa_incorporation:
-    description: Incorporate non-natural amino acids into peptide sequences
-    file_path: workflow-skills/nnaa_incorporation.md
-    required_mcps:
-    - nnaa_mcp
-    - peptide_stability_mcp
-  permeability_optimization:
-    description: Optimize cyclic peptide cell permeability
-    file_path: workflow-skills/permeability_optimization.md
-    required_mcps:
-    - cycpep_design_mcp
-    - peptide_permeability_mcp
-    - nnaa_mcp
-
-  mcl1_cycpep_design:
-    description: De novo cyclic peptide binder design workflow for MCL1
-    file_path: workflow-skills/cycpep_design_steps.md
-    required_mcps:
-    - rf_diffusion_all_atom_mcp
-    - CYC_BUILDER_v1.0_mcp
-    - ligandmpnn_mcp
-    - HighPlay_mcp
-    - boltz_mcp
-    - HighFold3_mcp
-    - haddock3_mcp
-    - CPMP_mcp
-    - MultiCycPermea_mcp
-    - gromacs_mcp
-    - amber_mcp
+    - rfpeptides_mcp
+    - proteinmpnn_mcp
+    - rosetta_kic_mcp
+    - afcycdesign_mcp
 
   binder_design_afcycdesign:
     description: Design cyclic peptide binders using AfCycDesign MCP with AlphaFold-based optimization
     file_path: workflow-skills/binder_design_afcycdesign.md
     required_mcps:
     - afcycdesign_mcp
+
+  binder_design_helmgpt:
+    description: Macrocyclic peptide binder design with HELM-GPT RL co-optimization of binding affinity and membrane permeability, followed by structural evaluation and docking
+    file_path: workflow-skills/binder_design_helmgpt.md
+    required_mcps:
+    - helm_gpt_mcp
+    - boltz_mcp
+    - alphafold3_mcp
+    - gnina_mcp

@@ -1,5 +1,9 @@
 # CycPepMCP: Democratizing Cyclic Peptide Design with Agentic AI
+
+[![Documentation](https://img.shields.io/badge/docs-GitHub%20Pages-blue)](https://charlesxu90.github.io/CycPepMCP/)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+
+**[Documentation](https://charlesxu90.github.io/CycPepMCP/)** | **[Installation](https://charlesxu90.github.io/CycPepMCP/installation)** | **[Quick Start](https://charlesxu90.github.io/CycPepMCP/quickstart)** | **[MCP Catalog](https://charlesxu90.github.io/CycPepMCP/mcps/)** | **[Workflows](https://charlesxu90.github.io/CycPepMCP/workflows/)** | **[CLI Reference](https://charlesxu90.github.io/CycPepMCP/cli/)**
 
 Cyclic peptide engineering toolkit for [Claude Code](https://claude.ai/code) via the Model Context Protocol (MCP). 38 MCP servers covering backbone generation, sequence design, structure prediction, MD simulation, and property optimization.
 
@@ -133,6 +137,12 @@ cpskill install binder_design_rfpeptides
 cpskill execute binder_design_rfpeptides
 ```
 
+| Skill | Required MCPs | Description |
+|-------|---------------|-------------|
+| [`binder_design_rfpeptides`](https://charlesxu90.github.io/CycPepMCP/workflows/rfpeptides) | rfpeptides_mcp, proteinmpnn_mcp, rosetta_kic_mcp, afcycdesign_mcp | Full 5-stage protocol with physics filtering |
+| [`binder_design_afcycdesign`](https://charlesxu90.github.io/CycPepMCP/workflows/afcycdesign) | afcycdesign_mcp | AF2-guided optimization with unbiased re-prediction |
+| [`binder_design_helmgpt`](https://charlesxu90.github.io/CycPepMCP/workflows/helmgpt) | helm_gpt_mcp, boltz_mcp, alphafold3_mcp, gnina_mcp | RL co-optimization of affinity and permeability |
+
 ### Binder Design Workflow (RFpeptides)
 
 The primary 5-stage pipeline for designing cyclic peptide binders:
@@ -147,12 +157,14 @@ Quality thresholds:
 
 | Metric | Threshold | Meaning |
 |--------|-----------|---------|
-| ddG | < -30 REU | Binding energy |
+| ddG | < -30 REU | Interface binding energy (Rosetta Energy Units, not kcal/mol) |
 | SAP | < 35 | Aggregation propensity |
 | CMS | > 300 A^2 | Contact surface area |
-| iPAE | < 0.20 | Interface confidence |
-| RMSD | < 1.5 A | Reprediction fidelity |
+| iPAE | < 0.30 | Interface confidence |
 | pLDDT | > 0.70 | Per-residue confidence |
+
+Pairwise RMSD is a clustering cutoff in stage 5, not an acceptance gate — see the
+[workflow documentation](https://charlesxu90.github.io/CycPepMCP/workflows/rfpeptides#two-distinct-uses-of-rmsd).
 
 ## CLI Reference
 
@@ -188,7 +200,7 @@ cpmcp install proteinmpnn_mcp
 cpmcp install afcycdesign_mcp
 
 # Target PDB is included
-ls examples/case1_cycpep_design/4HFZ_MDM2.pdb
+ls examples/binder_mdm2/4HFZ_MDM2.pdb
 
 # Use Claude Code to run the workflow
 # MDM2 hotspot residues: 54, 56, 58, 61, 67, 96, 99, 100
@@ -203,18 +215,21 @@ CycPepMCP/
 │   ├── skill_cli.py            # cpskill CLI
 │   ├── cycpep_mcp/             # MCP management (registry, install, status)
 │   └── skill/                  # Workflow skill management
-├── tool-mcps/                  # 26 MCP server implementations
+├── tool-mcps/                  # 28 MCP server implementations
 │   └── <mcp_name>/
 │       ├── src/server.py       # FastMCP server
 │       ├── requirements.txt    # Python dependencies
 │       ├── Dockerfile          # (docker MCPs only)
 │       └── quick_setup.sh      # Setup script
 ├── workflow-skills/            # Multi-step workflow definitions (.md)
+├── docs/                       # Documentation site (GitHub Pages)
 ├── examples/                   # Example data (PDBs, sequences)
 └── details.md                  # Extended feature documentation
 ```
 
-See [details.md](details.md) for extended documentation.
+See the [documentation site](https://charlesxu90.github.io/CycPepMCP/) for the MCP catalog,
+workflow protocols, CLI reference and [architecture notes](https://charlesxu90.github.io/CycPepMCP/architecture),
+or [details.md](details.md) for extended feature documentation.
 
 ## License
 This code is licensed under [![License](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE).
