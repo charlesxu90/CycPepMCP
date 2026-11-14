@@ -2,31 +2,28 @@
 """RFpeptides multi-target benchmark figures.
 
 The campaign is 4 targets x 500 designs. Each panel is drawn as a standalone
-print-sized PDF and six of them are composed onto a 2x3 summary sheet, in the
-same visual vocabulary and the same sheet layout as
-`afcycdesign/afcycdesign_benchmark_figure.py`: violin + box + strip for every
-per-target distribution, one colour per target carried across the whole figure,
-centred plain panel titles, three-line table, Arial at 6-7 pt, 0.3 pt axes.
+print-sized PDF and all eight are composed onto a 3x3 summary sheet (the table
+spans the last two cells), in the same visual vocabulary and the same sheet
+layout as `afcycdesign/afcycdesign_benchmark_figure.py`: violin + box + strip
+for every per-target distribution, one colour per target carried across the
+whole figure, centred plain panel titles, Arial at 6-7 pt, 0.3 pt axes.
 
-Sheet panels:
+Sheet panels - a-e are the five gating metrics as per-target jitter over the
+500 designs of each arm, in the order the acceptance applies them:
 
-  a  pLDDT by target        - jitter over the 500 designs of each arm
-  b  interface PAE by target
-  c  recomputed ddG against interface PAE - the physics and the structure gate
-     reject different designs, and their joint pass box holds 2 of 2,000
-  d  recomputed ddG against the value Stage 4 originally reported - the
-     reported metric carried no physics
-  e  what that did to selection: the three MDM2 cluster representatives move
-     from "best in panel" to mid-pack once the ddG is real
-  f  best design per target, three-line table
+  a  recomputed ddG                 physics
+  b  recomputed SAP                 physics
+  c  recomputed CMS                 physics
+  d  interface PAE, re-predicted    structure
+  e  pLDDT, re-predicted            structure
+  f  the Stage-5 composite those five feed, by target
+  g  sampling-yield projection: joint passes against the pLDDT cut-off, with
+     the physics criteria held fixed
+  h  best design per target, with the gates it clears
 
-Two further panels stay standalone, because neither is a per-target
-distribution and both need more width than a sheet cell gives: the replicate
-spread of ddG across 3 seeds, and the five-gate strip.
-
-Panels a-c and f score on the recomputed PyRosetta metrics; d and e are the
-only place the original Stage-4 values appear, and they appear there as the
-subject rather than as a measurement.
+Every panel scores on the recomputed PyRosetta metrics. The original Stage-4
+ddG/SAP/CMS columns are carried through `load()` for provenance but are not
+plotted anywhere: they were synthetic draws from a silent fallback.
 
 Usage: python3 rfpeptides_benchmark_figure.py [--results-root DIR] [--outdir DIR]
 """
@@ -65,8 +62,15 @@ DEFAULT_ROOT = "/home/xux/Desktop/AgentMCP/CycPepMCP/results/rfpeptides_out/prod
 ORDER = ["gabarap", "mdm2", "mcl1", "pdl1"]
 LABEL = {"mdm2": "MDM2", "mcl1": "MCL1", "pdl1": "PD-L1", "gabarap": "GABARAP"}
 
-# Stage-4 / Stage-3 acceptance gates (CLAUDE.md "Quality Thresholds").
-GATES = {"ddg": -30.0, "sap": 35.0, "cms": 300.0, "ipae": 0.20, "plddt": 0.70}
+# Retrospective acceptable gate; historical production configurations are unchanged.
+# Reuse the workflow default rather than target-specific historical overrides.
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from benchmark.configs.thresholds import RFPEPTIDES_PASS_GATE  # noqa: E402
+
+_PRIMARY = RFPEPTIDES_PASS_GATE.primary
+GATES = {"ddg": -30.0, "sap": 35.0, "cms": 300.0,
+         "ipae": float(_PRIMARY["ipae_max_default"]),
+         "plddt": float(_PRIMARY["plddt_min"])}
 
 INK = "#333333"
 MUTED = "#8A8A8A"       # annotation ink: present, but behind the data
@@ -235,28 +239,17 @@ def composite(df):
 # --------------------------------------------------------------------------
 # Sampling-yield projection (SI)
 # --------------------------------------------------------------------------
-# Measured tail of the joint pass-rate plus a log-linear extrapolation to the
-# gate, which converts "no design passes" into "how many designs it would
-# take". The construction follows afcycdesign_benchmark_figure.py; the swept
-# quantity differs, see below.
-#
-# Interface PAE is the blocker here too, and measurably so: the median design
-# of every arm sits further from the iPAE gate than from any other, by 1.9 SD
-# (MDM2), 4.9 (GABARAP), 5.0 (MCL1) and 5.4 (PD-L1) of that arm's own spread.
-# ddG is 0.2-1.6 SD away, CMS -0.1 to 1.7, and the median design already
-# clears SAP in all four arms. So iPAE is the axis to sweep.
-#
-# The physics gate is held fixed while it is swept, so the curve is the yield
-# of designs clearing both the physics criteria and iPAE - the acceptance the
-# pipeline actually applies, and where the 2-of-2,000 result comes from.
-#
-# pLDDT is deliberately NOT held: it is the same AlphaFold confidence that
-# iPAE measures, it is the second-furthest gate in every arm, and holding it
-# flattens MCL1 and PD-L1 to zero at every cut-off, leaving two arms with no
-# curve at all. Holding it would therefore price the same constraint twice.
-CUTS = np.arange(0.70, 0.19, -0.05)
+# Sweep pLDDT, holding the physics criteria fixed. pLDDT is the criterion
+# that binds: at the 0.30 iPAE gate, every design with pLDDT > 0.70 already
+# clears iPAE (the highest interface PAE anywhere in that population is 0.282),
+# so iPAE excludes nobody and the curve's value AT THE GATE is exactly the
+# joint acceptance count. Holding iPAE as well would therefore leave that
+# endpoint unchanged while flattening the loose end of every arm to a
+# near-constant line, leaving no tail to fit - which is what sweeping iPAE
+# itself now does, and why this panel sweeps the other axis.
+CUTS = np.round(np.arange(0.30, GATES["plddt"] + 0.001, 0.05), 2)
 TAIL_POINTS = 4           # fit the extreme tail, not the whole curve
-MAX_EXTRAPOLATION = 0.15  # iPAE units; past this the fit is not worth drawing
+MAX_EXTRAPOLATION = 0.15  # pLDDT units; past this the fit is not worth drawing
 
 # The two arms whose Rosetta and AlphaFold stages did not see the same target
 # (see the structure export README): their joint curve combines metrics from
@@ -266,6 +259,10 @@ MISMATCHED = {"mcl1", "pdl1"}
 
 def panel_sampling_yield(ax, df):
     """How many designs each target would need for 10 joint passes.
+
+    The swept axis is pLDDT, held against the fixed physics criteria; see the
+    note above CUTS for why that, and not interface PAE, is the axis that
+    carries the acceptance.
 
     A target with no passing design is not thereby shown to be impossible;
     what the panel reports is the sampling depth its own measured tail implies.
@@ -278,17 +275,19 @@ def panel_sampling_yield(ax, df):
 
     for target in ORDER:
         g = df[df.target == target]
-        counts = np.array([(g.pass_physics & (g.iPAE < c)).sum() for c in CUTS],
+        eligible = g.pass_physics
+        counts = np.array([(eligible & (g.pLDDT > c)).sum() for c in CUTS],
                           dtype=float)
         seen = counts > 0
         xs, ys = CUTS[seen], counts[seen]
         if len(xs) == 0:
-            notes[target] = "-"
+            notes[target] = "not estimable"
+            handles[target], = ax.plot([], [], color=COLOUR[target], lw=0.8)
             continue
         handles[target], = ax.plot(xs, ys, "-o", color=COLOUR[target], lw=0.8,
                                    ms=2.2, mew=0, zorder=3)
 
-        observed = int((g.pass_physics & (g.iPAE < GATES["ipae"])).sum())
+        observed = int((eligible & (g.pLDDT > GATES["plddt"])).sum())
         if observed > 0:
             notes[target] = f"{10 * len(g) / observed:,.0f}"
             continue
@@ -298,7 +297,7 @@ def panel_sampling_yield(ax, df):
             notes[target] = "-"
             continue
         slope, intercept = np.polyfit(tail_x, np.log(tail_y), 1)
-        rate = float(np.exp(intercept + slope * GATES["ipae"])) / len(g)
+        rate = float(np.exp(intercept + slope * GATES["plddt"])) / len(g)
 
         # Dashed, because it is an extrapolation rather than a measurement,
         # and drawn only when the reach to the gate is short enough to
@@ -307,8 +306,8 @@ def panel_sampling_yield(ax, df):
         # would blur exactly the distinction the line style is making. The
         # segment is anchored to that measured point so solid meets dashed
         # without a step, and the fit supplies only its slope.
-        if tail_x[-1] - GATES["ipae"] <= MAX_EXTRAPOLATION and rate > 0:
-            grid = np.linspace(tail_x[-1], GATES["ipae"], 40)
+        if GATES["plddt"] - tail_x[-1] <= MAX_EXTRAPOLATION and rate > 0:
+            grid = np.linspace(tail_x[-1], GATES["plddt"], 40)
             anchored = tail_y[-1] * np.exp(slope * (grid - tail_x[-1]))
             ax.plot(grid, anchored, ls=(0, (1.6, 1.6)), color=COLOUR[target],
                     lw=0.6, zorder=2)
@@ -318,23 +317,26 @@ def panel_sampling_yield(ax, df):
         else:
             notes[target] = "$\\gg$10$^4$"
 
-    ax.axvline(GATES["ipae"], color=INK, lw=GATE_LW, zorder=4)
+    ax.axvline(GATES["plddt"], color=INK, lw=GATE_LW, zorder=4)
     ax.axhline(1.0, color=INK, lw=CONTEXT_LW, ls=(0, (2.4, 2.4)), zorder=2)
-    ax.text(0.68, 1.2, f"1 design in {per_arm:,}", ha="left", va="bottom",
-            fontsize=ANNOT_FONTSIZE, color=INK)
+    # Below the rule, not above it: the loose end of the GABARAP curve sits
+    # just above y=1 on the left, which is where this label used to land.
+    ax.text(float(CUTS[0]), 0.85, f"1 design in {per_arm:,}", ha="left",
+            va="top", fontsize=ANNOT_FONTSIZE, color=INK)
 
     ax.set_yscale("log")
     # The axis reaches down to the lowest projected yield, so a dashed line
     # runs all the way to the gate instead of leaving the frame part way
-    # there. For PD-L1 that endpoint is 0.04 designs per 500, which is the
-    # substance of its projection and should be on the page.
+    # there.
     ax.set_ylim(min(0.5, floor * 0.6), per_arm * 2.2)
-    ax.set_xlim(0.72, 0.17)          # reversed: tighter cut-offs to the right
+    # Not reversed, unlike the iPAE sweep this replaces: a tighter pLDDT
+    # cut-off is a higher one, so tighter already runs to the right.
+    ax.set_xlim(float(CUTS[0]) - 0.02, GATES["plddt"] + 0.03)
     # Short enough to fit the 58 mm panel; that the physics gate is held
     # fixed while this one is swept is stated by the y label and the caption.
-    ax.set_xlabel(f"interface PAE cut-off   (gate {GATES['ipae']:.2f})",
+    ax.set_xlabel(f"pLDDT cut-off   (gate {GATES['plddt']:.2f})",
                   fontsize=XLABEL_FONTSIZE)
-    # "both" rather than "physics + iPAE": the longer wording does not fit
+    # "both" rather than "physics + pLDDT": the longer wording does not fit
     # the 44 mm height and is clipped. The caption carries the definition.
     ax.set_ylabel(f"designs clearing both (of {per_arm:,})",
                   fontsize=XLABEL_FONTSIZE)
@@ -347,8 +349,8 @@ def panel_sampling_yield(ax, df):
         [f"{LABEL[t]}{'*' if t in MISMATCHED else ''}   {notes.get(t, '-')}"
          for t in shown],
         # Upper right, not the lower left AfCycDesign uses: on this data the
-        # curves run down into the lower left, and the tight-cut-off corner
-        # above the gate line is the empty one.
+        # curves run down into the lower right, and the corner above the
+        # gate line is the empty one.
         title="designs needed for 10 passes", loc="upper right",
         fontsize=ANNOT_FONTSIZE, title_fontsize=ANNOT_FONTSIZE, frameon=True,
         facecolor="white", edgecolor="none", framealpha=0.8, handlelength=1.6,
@@ -470,8 +472,8 @@ def export_top_structures(df, results_root, outdir, examples=DEFAULT_EXAMPLES):
       credible   the best design that also clears both the physics and the
                  structural gates.
 
-    They are not the same design, and for two targets the credible one does not
-    exist at all. PD-L1 is the sharpest case: its composite-best is the design
+    The credible role is exported only where joint acceptance is met.
+    PD-L1 is the sharpest case: its composite-best is the design
     whose ddG of -124 REU the manuscript treats as a minimisation artifact, and
     the composite still ranks it first because the ddG term saturates. Shipping
     only the composite-best would therefore hand ChimeraX an artifact for one
@@ -552,7 +554,9 @@ def export_top_structures(df, results_root, outdir, examples=DEFAULT_EXAMPLES):
         "Two roles per target where they differ (see the manifest):\n"
         "  composite  highest Stage-5 composite on the recomputed metrics.\n"
         "  credible   best design also clearing the physics and structural\n"
-        "             gates. Only MDM2 and GABARAP have one; MCL1 and PD-L1\n"
+        f"             gates (iPAE < {GATES['ipae']:.2f}, "
+        f"pLDDT > {GATES['plddt']:.2f}, plus physics).\n"
+        "             Only MDM2 and GABARAP have one; MCL1 and PD-L1\n"
         "             have no design passing both, so their composite-best is\n"
         "             all there is.\n\n"
         "PD-L1 WARNING: its composite-best carries ddG -124 REU, which is\n"

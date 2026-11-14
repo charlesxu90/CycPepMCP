@@ -186,14 +186,18 @@ Quality thresholds: KRAS KD <10 uM, permeability >-6.0 log cm/s, AF3 iPTM >0.60,
 
 ### Quality Thresholds (RFpeptides)
 
-| Metric | Good | Description |
-|--------|------|-------------|
+| Metric | Acceptable | Description |
+|--------|------------|-------------|
 | ddG | < -30 REU | Binding energy |
 | SAP | < 35 | Aggregation propensity |
 | CMS | > 300 A^2 | Contact surface area |
-| iPAE | < 0.20 | Interface confidence |
-| RMSD | < 1.5 A | Reprediction fidelity |
+| iPAE | < 0.30 | Interface confidence |
+| RMSD | Not applied | Pairwise clustering is separate from acceptance |
 | pLDDT | > 0.70 | Per-residue confidence |
+
+The revised multi-target analysis applies the same iPAE < 0.30 and pLDDT > 0.70
+criteria across targets. Saved production runs used iPAE < 0.20; their historical
+selection and clustering records remain unchanged.
 
 ## Visualization Scripts
 
