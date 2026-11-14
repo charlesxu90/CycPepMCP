@@ -4,21 +4,23 @@
 # msa_path field to skip the slow MSA search.
 #
 # Usage:
-#   bash run_phase2_track_b.sh <run_dir> [device]
+#   bash run_phase2_track_b.sh <run_dir> [device] [a3m]
 #
 # Defaults:
 #   device = 1   (use GPU 1; Track A runs on GPU 0)
+#   a3m    = results/case3_kras_helmgpt/target.a3m  (the KRAS target)
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 AF3_PY="$REPO_ROOT/tool-mcps/alphafold3_mcp/env/bin/python"
 AF3_RUNNER="$REPO_ROOT/tool-mcps/alphafold3_mcp/scripts/alphafold3_runner.py"
-A3M="$REPO_ROOT/results/case3_kras_helmgpt/target.a3m"
+A3M_DEFAULT="$REPO_ROOT/results/case3_kras_helmgpt/target.a3m"
 
 if [ -z "${1:-}" ]; then echo "Usage: $0 <run_dir> [device]" >&2; exit 1; fi
 RUN_DIR="$1"
 DEVICE="${2:-1}"
+A3M="${3:-$A3M_DEFAULT}"
 CSV="$RUN_DIR/phase2_candidates.csv"
 [ -f "$CSV" ] || { echo "Missing $CSV — run postprocess_phase2_prep.py first" >&2; exit 1; }
 [ -f "$A3M" ] || { echo "Missing $A3M — run Step 0 first" >&2; exit 1; }

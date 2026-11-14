@@ -73,7 +73,11 @@ if [ -z "$A3M_SRC" ]; then
 fi
 
 A3M_DST="$OUT_DIR/target.a3m"
-cp "$A3M_SRC" "$A3M_DST"
+# ColabFold terminates the a3m with a NUL byte. Boltz's a3m parser raises
+# KeyError: '\x00' on it unless the file has more than max_msa_seqs (8192)
+# sequences, in which case truncation hides the problem -- so a deep MSA
+# parses and a shallow one does not. Strip it on the way out.
+tr -d "\000" < "$A3M_SRC" > "$A3M_DST"
 
 QUERY_LEN=$(awk 'NR==2 {print length($0); exit}' "$A3M_DST")
 HOMOLOGS=$(awk '/^>/' "$A3M_DST" | wc -l)

@@ -4,11 +4,11 @@
 # target.a3m to skip MMseqs2 calls.
 #
 # Usage:
-#   bash run_phase2_track_a.sh <run_dir>
+#   bash run_phase2_track_a.sh <run_dir> [a3m]
 #
 # Inputs:
 #   <run_dir>/phase2_candidates.csv  (rank, helm_seqs, smiles, n_heavy_atoms, ...)
-#   results/case3_kras_helmgpt/target.a3m
+#   <a3m>  (default: results/case3_kras_helmgpt/target.a3m, the KRAS target)
 #
 # Outputs (per candidate):
 #   <run_dir>/phase2_track_a/c_<rank>_<smiles_hash8>/boltz_results_*/...
@@ -19,12 +19,13 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 BOLTZ_BIN="$REPO_ROOT/tool-mcps/boltz_mcp/env/bin/boltz"
 BOLTZ_CACHE="${MACROMNEX_CACHE:-$HOME/.macromnex/cache}/model/boltz"
-A3M="$REPO_ROOT/results/case3_kras_helmgpt/target.a3m"
+A3M_DEFAULT="$REPO_ROOT/results/case3_kras_helmgpt/target.a3m"
 
 if [ -z "${1:-}" ]; then
   echo "Usage: $0 <run_dir>" >&2; exit 1
 fi
 RUN_DIR="$1"
+A3M="${2:-$A3M_DEFAULT}"
 CSV="$RUN_DIR/phase2_candidates.csv"
 [ -f "$CSV" ] || { echo "Missing $CSV — run postprocess_phase2_prep.py first" >&2; exit 1; }
 [ -f "$A3M" ] || { echo "Missing $A3M — run Step 0 first" >&2; exit 1; }
