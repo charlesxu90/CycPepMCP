@@ -143,8 +143,9 @@ helmgpt:
     kd_pass_log_threshold: 1.0      # log10(KD μM); KD<10 μM -> log<1.0
     perm_fail_sentinel: -10.0
     kd_fail_sentinel: 5.0
+  # Default scheme: Boltz-2 track (<=128 heavy atoms). iptm is Boltz-2
+  # ligand-iPTM here, not AlphaFold3 -- the two are never mixed in one run.
   composite_weights:
-    # Match postprocess_phase3.py:32-40 exactly (track A; <=128 atoms)
     kd:    0.20
     perm:  0.15
     aff:   0.15
@@ -152,10 +153,25 @@ helmgpt:
     iptm:  0.10
     cnn:   0.15
     vina:  0.15
+  # AlphaFold3 track (>128 heavy atoms). Boltz-2 cannot take these ligands, so
+  # its affinity/probability terms do not exist and their weight is
+  # redistributed over the remaining metrics.
+  composite_weights_af3:
+    kd:    0.25
+    perm:  0.20
+    iptm:  0.15
+    cnn:   0.20
+    vina:  0.20
   structural_routing:
+    # Exclusive by heavy-atom count: exactly one structure predictor per
+    # candidate. Running both was redundant below the threshold and made the
+    # provenance of the reported iPTM ambiguous.
     heavy_atom_threshold: 128
-    track_a_below_threshold: [boltz, alphafold3, gnina]
+    track_a_below_threshold: [boltz, gnina]
     track_b_above_threshold: [alphafold3, gnina]
+    # Opt-in only: run both predictors and report them as separate columns.
+    # Never collapse them with a best-of/max rule -- that biases the composite.
+    orthogonal_validation: false
   run_params:
     rl:
       loss_type: reinvent_cpl

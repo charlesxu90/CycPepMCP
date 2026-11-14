@@ -84,6 +84,35 @@ _HG_EXCELLENT = cfg.HELMGPT_PASS_GATE.excellent
 
 # Legend labels carry the metric name only; the plot helpers append the numeric
 # cutoff, so nothing is duplicated and a 45 mm panel is not widened by the key.
+# Which predictor the plotted iPTM values actually came from. Phase 2 routes
+# <=128-atom candidates to Boltz-2 and may skip AlphaFold3 entirely, in which
+# case Boltz-2's ligand-iPTM stands in. Labels follow this, never the column
+# name, so a Boltz-2 value is never captioned as AlphaFold3.
+IPTM_PROVENANCE = {'source': 'af3'}
+
+_IPTM_LABELS = {
+    'af3': ('AlphaFold3 interface iPTM', 'AF3 iPTM'),
+    'boltz2': ('Boltz-2 ligand-iPTM', 'Boltz-2 ligand-iPTM'),
+}
+
+
+def set_iptm_provenance(source: str) -> None:
+    """Record whether plotted iPTM values came from 'af3' or 'boltz2'."""
+    if source not in _IPTM_LABELS:
+        raise ValueError(f"unknown iPTM source: {source}")
+    IPTM_PROVENANCE['source'] = source
+
+
+def iptm_label() -> str:
+    """Full axis/panel title for the iPTM metric actually plotted."""
+    return _IPTM_LABELS[IPTM_PROVENANCE['source']][0]
+
+
+def iptm_short_label() -> str:
+    """Compact table-header form of the iPTM metric actually plotted."""
+    return _IPTM_LABELS[IPTM_PROVENANCE['source']][1]
+
+
 WORKFLOW_THRESHOLDS = {
     'kd':         (_HG_EXCELLENT['kd_um_max'],        _HG_PRIMARY['kd_um_max'],        'PASS gate KD'),
     'perm':       (_HG_EXCELLENT['perm_logpapp_min'], _HG_PRIMARY['perm_logpapp_min'], 'PASS gate perm'),
@@ -188,9 +217,14 @@ def _load_phase3_ranking(results_dir: Path) -> pd.DataFrame:
     for src, dst in rename.items():
         if src in df.columns and dst not in df.columns:
             df[dst] = df[src]
-    # Use Boltz iPTM as AF3 iPTM substitute when AF3 wasn't run.
+    # Use Boltz iPTM as AF3 iPTM substitute when AF3 wasn't run. The column is
+    # reused for downstream compatibility, so record where the values actually
+    # came from -- otherwise every label reads "AF3" regardless of the source.
     if 'af3_iptm' not in df.columns and 'boltz_ligand_iptm' in df.columns:
         df['af3_iptm'] = df['boltz_ligand_iptm']
+        set_iptm_provenance('boltz2')
+    elif 'af3_iptm' in df.columns:
+        set_iptm_provenance('af3')
     if 'design_id' not in df.columns:
         rk = df['final_rank'] if 'final_rank' in df.columns else df.index + 1
         df['design_id'] = [f'c{int(r):02d}' for r in rk]
@@ -559,8 +593,8 @@ def plot_af3_iptm_distribution(df, output_path=None):
     values = df[col].dropna().values
     if len(values) == 0:
         return None
-    e, g, gl, el = _thr('af3_iptm' if col == 'af3_iptm' else 'boltz_iptm')
-    title = 'AlphaFold3 interface iPTM' if col == 'af3_iptm' else 'Boltz-2 interface iPTM (AF3 substitute)'
+    e, g, gl, el = _thr('af3_iptm' if IPTM_PROVENANCE['source'] == 'af3' else 'boltz_iptm')
+    title = iptm_label()
     fig = plot_violin_strip(
         values, title, 'iPTM (higher is better)',
         (e, g),
@@ -775,7 +809,7 @@ def plot_metrics_table(df, output_path=None, top_n=6):
     optional = [
         ('raw_kras_kd', 'KD(\u03bcM)'),
         ('raw_permeability', 'Perm'),
-        ('af3_iptm', 'AF3 iPTM'),
+        ('af3_iptm', iptm_short_label()),
         ('gnina_best_cnn', 'CNN pKd'),
     ]
     for col, header in optional:
@@ -1031,10 +1065,10 @@ def create_merged_figure(results_dir: str, output_prefix: str = None):
     style_colorbar(plt.colorbar(scatter, ax=ax3, shrink=0.85, aspect=22,
                                 pad=0.03), 'Score')
 
-    # Panel 4: AF3 iPTM
+    # Panel 4: interface iPTM (AF3 or Boltz-2, per IPTM_PROVENANCE)
     if 'af3_iptm' in df.columns and df['af3_iptm'].notna().sum() > 0:
         vals = df['af3_iptm'].dropna().values
-        _plot_violin_strip_ax(ax4, vals, 'AF3 iPTM', 'iPTM',
+        _plot_violin_strip_ax(ax4, vals, iptm_short_label(), 'iPTM',
                               _thr('af3_iptm')[:2],
                               higher_is_better=True, palette_idx=2)
         ax4.set_ylim(min(vals) - 0.05, 1.05)

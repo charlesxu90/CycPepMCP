@@ -22,11 +22,11 @@ PHASE 1: RL Co-optimization (HELM-GPT kras_perm task)
     ↓
 POST-PHASE 1: Candidate Selection & Filtering
     Validate HELM → HELM→SMILES → verify permeability (>-6.0) → verify KD (<10 μM)
-    → calculate heavy atom count → route candidates → cap at ≤100 for AF3
+    → calculate heavy atom count → route candidates (exclusive) → cap at ≤100 for AF3
     ↓
-PHASE 2: Structural Evaluation (Two Parallel Tracks)
+PHASE 2: Structural Evaluation (One Track Per Candidate)
     Track A (≤128 heavy atoms): Boltz-2 SMILES affinity → Gnina docking
-    Track B (ALL candidates):   AlphaFold3 complex prediction → Gnina docking
+    Track B (>128 heavy atoms): AlphaFold3 complex prediction → Gnina docking
     ↓
 PHASE 3: Final Selection & Ranking
     Composite scoring (track-dependent weights) → top 5-10 designs
@@ -360,11 +360,32 @@ phase2_candidates = all_candidates[:100]
 
 ## Phase 2: Structural Evaluation (Two Parallel Tracks)
 
-Candidates are evaluated through two parallel structural prediction and docking tracks. Track A (Boltz-2 SMILES affinity) runs only for candidates with ≤128 heavy atoms. Track B (AlphaFold3) runs for ALL candidates. Both tracks include Gnina docking on predicted complex structures.
+Each candidate is evaluated by **exactly one** structure predictor, chosen by heavy-atom count. Track A (Boltz-2 SMILES affinity) takes candidates with ≤128 heavy atoms; Track B (AlphaFold3) takes those above the limit, which Boltz-2 cannot accept as a ligand. Both tracks then run Gnina docking on the predicted complex.
 
-> **Track B optional when all candidates ≤128 atoms.** Boltz-2 affinity prediction (Track A) **also writes a complex PDB plus per-residue confidence** (`iptm`, `ligand_iptm`, `complex_plddt`). For small peptides this is functionally equivalent to AF3's complex output, so Track B is **redundant and can be skipped** if every passing candidate is already routed to Track A (which is the case in case3: 20 candidates, max 93 heavy atoms). In that mode, use Boltz-2's `iptm` in place of AF3's iPTM in the Phase-3 composite, and run Gnina on the Boltz-2 complex.
+Routing is **exclusive** because below the threshold the two predictors are redundant: Boltz-2 already writes a complex PDB plus per-residue confidence (`iptm`, `ligand_iptm`, `complex_plddt`), which is what AF3 was being used for. Running both cost 15-60 min per candidate for no additional term in the composite, and made the provenance of the reported iPTM ambiguous.
+
+| Heavy atoms | Structure predictor | iPTM reported as |
+|-------------|--------------------|-------------------|
+| ≤128 | Boltz-2 | `boltz2_ligand_iptm` |
+| >128 | AlphaFold3 | `af3_iptm` |
+
+`postprocess_phase3.py` detects which track produced results, selects the matching weight scheme, and records the predictor in an `iptm_source` column. If neither track yields usable confidence values it **fails loudly** rather than silently substituting one predictor for the other.
+
+> **Orthogonal validation (opt-in).** To claim independent structural validation you must run both predictors deliberately (`orthogonal_validation: true` in `benchmark/configs/workflows.yaml`) and report them as **separate columns**. Never collapse them with a best-of/max rule: taking the better of two docking scores is a selection bias that inflates the composite relative to either track alone. Note that under exclusive routing, structural confidence and the Gnina pose both derive from the same complex, so they are *not* orthogonal validations of each other.
+
+> **AF3 local install caveat.** Track B needs the `alphafold3.cpp` C extension. Without it every prediction aborts at import with `ModuleNotFoundError: No module named 'alphafold3.cpp'` in well under a second, leaving a staged `input.json` and no output. Verify before launching Track B:
 >
-> **AF3 local install caveat.** The `tool-mcps/alphafold3_mcp/repo/alphafold3` clone needs its `alphafold3.cpp` C extension built (`cd repo/alphafold3 && cmake -B build && cmake --build build`) — without it `from alphafold3.cpp import cif_dict` fails and Track B aborts. The Docker image bakes this in; the local env does not by default. If Track B is essential (e.g. >128-atom candidates), build the extension or use the Docker image.
+> ```bash
+> tool-mcps/alphafold3_mcp/env/bin/python -c "from alphafold3.cpp import cif_dict"
+> ```
+>
+> If it fails, reinstall against the local clone (build isolation supplies the required `cmake>=3.28` and `ninja`, which the env lacks):
+>
+> ```bash
+> tool-mcps/alphafold3_mcp/env/bin/pip install --no-cache-dir ./tool-mcps/alphafold3_mcp/repo/alphafold3
+> ```
+>
+> Prefer this non-editable install. A previous editable install redirected imports to an archived tree whose compiled artifact had been deleted, with scikit-build's rebuild-on-import disabled (`path=None`), so it could not self-heal. The Docker image bakes the extension in.
 
 ### Track A: Boltz-2 SMILES Affinity (candidates ≤128 heavy atoms)
 
@@ -449,7 +470,7 @@ Dock the ligand from Boltz-2 output against the receptor to get physics-based bi
 
 ---
 
-### Track B: AlphaFold3 Complex Prediction (ALL candidates)
+### Track B: AlphaFold3 Complex Prediction (candidates >128 heavy atoms)
 
 AlphaFold3 predicts the protein-ligand complex structure for all candidates. Using `ligand_smiles` input captures exact ncAA chemistry (N-methylation, D-amino acids, piperidine caps, sidechain cyclization) without being limited to canonical amino acids.
 
@@ -563,9 +584,9 @@ results/case3_kras_helmgpt/
 
 ### Composite Scoring
 
-Two weight schemes depending on heavy-atom routing. **`postprocess_phase3.py` implements the ≤128-atom scheme**, which is also what the visualization reads from `phase3_final_ranking.csv`'s `composite` column. Each metric is min-max normalized within the candidate set before the weighted sum, so the final composite is on a 0–1 scale (1 = best on every metric in this run, 0 = worst on every metric).
+Two weight schemes, one per routing track. **`postprocess_phase3.py` selects the scheme from whichever track produced results** and records the predictor in the `iptm_source` column; the visualization reads the resulting `composite` column from `phase3_final_ranking.csv`. Both schemes are defined in `benchmark/configs/workflows.yaml` (`composite_weights`, `composite_weights_af3`) and each sums to 1.0. Each metric is min-max normalized within the candidate set before the weighted sum, so the final composite is on a 0–1 scale (1 = best on every metric in this run, 0 = worst on every metric).
 
-**Candidates ≤128 heavy atoms (Boltz-2 + AF3 + Gnina) — also used as fallback when AF3 is skipped (Boltz-2 iPTM substitutes for AF3 iPTM):**
+**Track A — candidates ≤128 heavy atoms (Boltz-2 + Gnina):**
 
 | Metric | Weight | Source | Direction |
 |--------|--------|--------|-----------|
@@ -573,11 +594,11 @@ Two weight schemes depending on heavy-atom routing. **`postprocess_phase3.py` im
 | Permeability (log cm/s) | 0.15 | HELM-GPT RF | Higher is better |
 | Boltz-2 ensemble avg affinity | 0.15 | Boltz-2 SMILES | Higher is better |
 | Boltz-2 ensemble avg prob | 0.10 | Boltz-2 SMILES | Higher is better |
-| AF3 iPTM (or Boltz-2 ligand_iptm fallback) | 0.10 | AlphaFold3 / Boltz-2 | Higher is better |
-| Gnina CNN affinity (best of Track A/B) | 0.15 | Gnina | Higher is better |
-| Gnina Vina score (best of Track A/B) | 0.15 | Gnina | More negative is better |
+| Boltz-2 ligand-iPTM | 0.10 | Boltz-2 | Higher is better |
+| Gnina CNN affinity | 0.15 | Gnina | Higher is better |
+| Gnina Vina score | 0.15 | Gnina | More negative is better |
 
-**Candidates >128 heavy atoms (AF3 + Gnina only):**
+**Track B — candidates >128 heavy atoms (AlphaFold3 + Gnina):**
 
 | Metric | Weight | Source | Direction |
 |--------|--------|--------|-----------|
@@ -794,7 +815,7 @@ All helpers live under `examples/case3_kras_perm_opt_helmgpt/` and are pure Pyth
 | 1 | `postprocess_phase1.py <run_dir>` | Post-Phase 1 | Aggregates all `step_*_aa_seqs.csv`, drops parser-failed rows (sentinel `raw_permeability=-10` / `raw_kras_kd=5`), deduplicates by HELM, applies the workflow PASS gate (perm > −6, KD < 10 μM), writes `phase1_aggregated.csv` + `phase1_filtered.csv` + `phase1_summary.json`. |
 | 1 | `postprocess_phase2_prep.py <run_dir> --top N` | Post-Phase 1 | HELM→SMILES via upstream `get_cycpep_smi_from_helm`, heavy-atom count via RDKit, Track A/B routing at 128-atom threshold, capping to top-N (default 20). Writes `phase2_candidates.csv` + `phase2_routing_summary.json`. **Bypasses the broken `helm_to_smiles.py` CLI wrapper** (see Step P1.2). |
 | 2A | `run_phase2_track_a.sh <run_dir>` | Phase 2 Track A | Boltz-2 affinity prediction × N candidates with `msa_path=target.a3m`. Per-candidate YAML + `boltz predict` invocation; ~2 min/candidate cached, ~40 min for 20. Writes `phase2_track_a/c_<rank>_<smi8>/boltz_results_input/...` + aggregate `track_a_results.csv`. |
-| 2B | `run_phase2_track_b.sh <run_dir> [device]` | Phase 2 Track B | AF3 prediction × N candidates with `unpairedMsaPath=target.a3m`. **Requires AF3 cpp extension built** (Docker image or local rebuild). Skipped automatically when all candidates ≤128 atoms (Track A's Boltz-2 complex covers it). |
+| 2B | `run_phase2_track_b.sh <run_dir> [device]` | Phase 2 Track B | AF3 prediction × N candidates with `unpairedMsaPath=target.a3m`. **Requires AF3 cpp extension built** (Docker image or local rebuild). Runs only for candidates above the heavy-atom threshold; under exclusive routing it is skipped entirely when every candidate is ≤128 atoms. |
 | 2 | `run_phase2_gnina.sh <run_dir> [device]` | Phase 2 docking | Splits chain A (receptor) and chain B/HETATM (ligand) from the Boltz-2 PDB, runs Gnina with `--autobox_ligand --num_modes 9 --exhaustiveness 8 --cnn_scoring rescore`. Per-candidate `docked.sdf` + parsed `gnina_results.csv` (CNN affinity, Vina, CNN pose). Sets `LD_LIBRARY_PATH` to bundle the env-local `libcudnn.so.9` (otherwise Gnina dies with "cannot open shared object"). |
 | 3 | `postprocess_phase3.py <run_dir>` | Phase 3 | Merges Phase-1 metrics + Track A + Gnina, min-max normalizes each, applies the workflow's composite weights (KD 0.20, perm 0.15, Boltz aff 0.15, Boltz prob 0.10, iPTM 0.10, CNN 0.15, Vina 0.15), writes `phase3_final_ranking.csv` + `phase3_summary.json`. |
 | 3.5 | `workflow-skills/scripts/helmgpt/helmgpt_viz.py <run_dir>` | Visualization | 12 individual figures + optional `--merged` 3×3 summary. Reads `phase3_final_ranking.csv` directly when present. See **Phase 3.5** above. |
