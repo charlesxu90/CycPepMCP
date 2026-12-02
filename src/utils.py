@@ -135,6 +135,21 @@ def log_progress(step_num: int, description: str, status: str):
     click.echo(f"{emoji} Step {step_num}: {description} - {status.upper()}")
 
 
+def repo_name_from_url(url: str) -> str:
+    """Return the repository name from a git URL.
+
+    Handles https://github.com/owner/repo(.git), git@github.com:owner/repo.git
+    and ssh://git@github.com/owner/repo.git, with or without a trailing slash.
+    """
+    path = url.strip().rstrip("/")
+    if path.endswith(".git"):
+        path = path[:-len(".git")]
+    name = re.split(r"[/:]", path)[-1]
+    if not name:
+        raise ValueError(f"Cannot determine repository name from URL: {url!r}")
+    return name
+
+
 def check_marker(marker_path: Path) -> bool:
     """Check if a step has already been completed"""
     return marker_path.exists()
@@ -332,7 +347,6 @@ def run_claude_with_streaming(prompt_content: str, output_file: Path, cwd: Path,
     try:
         cmd = [
             "claude",
-            "--model", "claude-sonnet-4-20250514",
             "-p", "-",
             "--output-format", "stream-json",
             "--verbose",

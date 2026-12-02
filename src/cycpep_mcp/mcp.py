@@ -11,6 +11,8 @@ from typing import Optional, Dict, Any, List
 from dataclasses import dataclass, field, asdict
 from enum import Enum
 
+from ..utils import repo_name_from_url
+
 
 # =============================================================================
 # Constants and Path Configuration
@@ -195,7 +197,7 @@ class MCP:
 
         # Check in public MCPs directory
         if self.url:
-            repo_name = self.url.rstrip("/").split("/")[-1]
+            repo_name = repo_name_from_url(self.url)
             cloned_path = PUBLIC_MCPS_DIR / repo_name
             if cloned_path.exists():
                 self.path = str(cloned_path)
@@ -383,7 +385,7 @@ class MCP:
         if self.path:
             target_path = resolve_path(self.path)
         else:
-            repo_name = self.url.rstrip("/").split("/")[-1]
+            repo_name = repo_name_from_url(self.url)
             PUBLIC_MCPS_DIR.mkdir(parents=True, exist_ok=True)
             target_path = PUBLIC_MCPS_DIR / repo_name
 

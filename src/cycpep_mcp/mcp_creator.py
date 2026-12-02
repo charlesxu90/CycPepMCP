@@ -16,7 +16,8 @@ from ..utils import (
     check_marker,
     create_marker,
     run_command,
-    run_claude_with_streaming
+    run_claude_with_streaming,
+    repo_name_from_url
 )
 
 
@@ -80,7 +81,7 @@ class MCPCreator:
         if local_repo_path:
             self.repo_name = Path(local_repo_path).name
         else:
-            self.repo_name = Path(github_url.rstrip('.git')).name
+            self.repo_name = repo_name_from_url(github_url)
 
         self.step_status = {}
 

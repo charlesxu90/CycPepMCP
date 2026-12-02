@@ -313,6 +313,8 @@ def create_command(github_url: str, local_repo_path: Optional[Path], mcp_dir: Pa
       # From GitHub repository:
       cpmcp create -g https://github.com/user/repo -d tool-mcps/my_mcp
 
+      cpmcp create -g git@github.com:user/repo.git -d tool-mcps/my_mcp
+
       # From local repository:
       cpmcp create -l /path/to/repo -d tool-mcps/my_mcp
 
