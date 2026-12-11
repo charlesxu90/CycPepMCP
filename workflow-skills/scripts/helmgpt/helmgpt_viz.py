@@ -116,7 +116,7 @@ def iptm_short_label() -> str:
 WORKFLOW_THRESHOLDS = {
     'kd':         (_HG_EXCELLENT['kd_um_max'],        _HG_PRIMARY['kd_um_max'],        'PASS gate KD'),
     'perm':       (_HG_EXCELLENT['perm_logpapp_min'], _HG_PRIMARY['perm_logpapp_min'], 'PASS gate perm'),
-    'boltz_aff':  (_HG_EXCELLENT['boltz_aff_min'],    _HG_PRIMARY['boltz_aff_min'],    'PASS gate affinity'),
+    'boltz_aff':  (_HG_EXCELLENT['boltz_aff_max'],    _HG_PRIMARY['boltz_aff_max'],    'PASS gate affinity'),
     'boltz_prob': (_HG_EXCELLENT['boltz_prob_min'],   _HG_PRIMARY['boltz_prob_min'],   'PASS gate probability'),
     'boltz_iptm': (_HG_EXCELLENT['boltz_iptm_min'],   _HG_PRIMARY['boltz_iptm_min'],   'PASS gate iPTM'),
     'af3_iptm':   (_HG_EXCELLENT['af3_iptm_min'],     _HG_PRIMARY['af3_iptm_min'],     'PASS gate iPTM'),
@@ -149,7 +149,7 @@ QUALITY_THRESHOLDS = {
     'af3_iptm_good': WORKFLOW_THRESHOLDS['af3_iptm'][1],
     'af3_iptm_acceptable': 0.40,
     'boltz_avg_aff_good': WORKFLOW_THRESHOLDS['boltz_aff'][1],
-    'boltz_avg_aff_acceptable': -0.3,
+    'boltz_avg_aff_acceptable': 0.3,
     'boltz_avg_prob_good': WORKFLOW_THRESHOLDS['boltz_prob'][1],
     'boltz_avg_prob_acceptable': 0.4,
     'gnina_cnn_excellent': WORKFLOW_THRESHOLDS['gnina_cnn'][0],
@@ -405,7 +405,7 @@ def calculate_composite_score(df: pd.DataFrame) -> pd.Series:
     spec = [
         ('raw_kras_kd',     0.20, False),
         ('raw_permeability',0.15, True),
-        ('boltz_avg_aff',   0.15, True),
+        ('boltz_avg_aff',   0.15, False),
         ('boltz_avg_prob',  0.10, True),
         ('af3_iptm',        0.10, True),
         ('gnina_best_cnn',  0.15, True),
@@ -645,9 +645,10 @@ def plot_boltz_affinity_distribution(df, output_path=None):
         return None
     e, g, gl, el = _thr('boltz_aff')
     return plot_violin_strip(
-        values, 'Boltz-2 ensemble affinity', 'Avg Affinity (higher is better)',
+        values, 'Boltz-2 ensemble affinity',
+        'log$_{10}$(IC$_{50}$/\u03bcM) (lower is better)',
         (e, g),
-        higher_is_better=True, palette_idx=0, output_path=output_path,
+        higher_is_better=False, palette_idx=0, output_path=output_path,
         threshold_labels=(el, gl))
 
 

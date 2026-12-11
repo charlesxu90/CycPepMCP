@@ -119,7 +119,9 @@ helmgpt:
       gnina_cnn_min: 6.0
       gnina_vina_max: -7.0
       af3_plddt_min: 0.70
-      boltz_aff_min: 0.0
+      # Boltz-2 affinity_pred_value is log10(IC50/uM): LOWER is stronger.
+      # Gate at <= 0.0 (IC50 <= 1 uM).
+      boltz_aff_max: 0.0
       boltz_prob_min: 0.5
       no_catastrophic_docking: true
     excellent:
@@ -130,7 +132,7 @@ helmgpt:
       gnina_vina_max: -8.0
       af3_plddt_min: 0.85
       af3_iptm_min: 0.80
-      boltz_aff_min: 0.5
+      boltz_aff_max: -0.5     # IC50 <= 0.32 uM
       boltz_prob_min: 0.6
       boltz_iptm_min: 0.80
     reward_model:

@@ -420,11 +420,11 @@ Boltz-2 affinity prediction treats the cyclic peptide as a small molecule ligand
 
 | Metric | Description | Interpretation |
 |--------|-------------|----------------|
-| `affinity_pred_value` | Primary affinity prediction (pKd-like) | Higher = stronger binding |
+| `affinity_pred_value` | Primary affinity prediction, log₁₀(IC₅₀/μM) | **Lower = stronger binding** (0.0 = 1 μM, −2.0 = 10 nM) |
 | `affinity_probability_binary` | Primary binding probability (0-1) | > 0.5 = likely binder |
-| `affinity_pred_value1` | Secondary affinity head prediction | Higher = stronger binding |
+| `affinity_pred_value1` | Secondary affinity head, log₁₀(IC₅₀/μM) | Lower = stronger binding |
 | `affinity_probability_binary1` | Secondary binding probability | Ensemble consistency check |
-| `affinity_pred_value2` | Tertiary affinity head prediction | Higher = stronger binding |
+| `affinity_pred_value2` | Tertiary affinity head, log₁₀(IC₅₀/μM) | Lower = stronger binding |
 | `affinity_probability_binary2` | Tertiary binding probability | Ensemble consistency check |
 
 **Confidence Metrics (from `confidence_*.json`):**
@@ -592,7 +592,7 @@ Two weight schemes, one per routing track. **`postprocess_phase3.py` selects the
 |--------|--------|--------|-----------|
 | KRAS KD (μM) | 0.20 | HELM-GPT XGBoost | Lower is better |
 | Permeability (log cm/s) | 0.15 | HELM-GPT RF | Higher is better |
-| Boltz-2 ensemble avg affinity | 0.15 | Boltz-2 SMILES | Higher is better |
+| Boltz-2 ensemble avg affinity, log₁₀(IC₅₀/μM) | 0.15 | Boltz-2 SMILES | Lower is better |
 | Boltz-2 ensemble avg prob | 0.10 | Boltz-2 SMILES | Higher is better |
 | Boltz-2 ligand-iPTM | 0.10 | Boltz-2 | Higher is better |
 | Gnina CNN affinity | 0.15 | Gnina | Higher is better |
@@ -645,7 +645,7 @@ python workflow-skills/scripts/helmgpt/helmgpt_viz.py \
 | 4 | `af3_iptm` | AF3 iPTM (or Boltz-2 ligand iPTM substitute when AF3 wasn't run) |
 | 5 | `gnina_cnn` | Gnina CNN affinity (pKd) with workflow gate at 6.0, Excellent at 7.0 |
 | 6 | `gnina_vina` | Gnina Vina (kcal/mol) with workflow gate at −7.0, Excellent at −8.0 |
-| 7 | `boltz_affinity` | Boltz-2 ensemble affinity with workflow gate at 0.0, Excellent at 0.5 |
+| 7 | `boltz_affinity` | Boltz-2 ensemble affinity, log₁₀(IC₅₀/μM), with workflow gate at ≤ 0.0, Excellent at ≤ −0.5 |
 | 8 | `boltz_probability` | Boltz-2 binding probability with workflow gate at 0.5, Excellent at 0.6 |
 | 9 | `composite_score` | Final composite score distribution (Phase 3 ranking) |
 | 10 | **`radar_chart`** | **Spider/radar of top 5 candidates across all 7 composite metrics — see below** |
@@ -676,7 +676,7 @@ This view complements the individual distribution plots (Figures 1–8) by showi
 |--------|-----------|------|------------|--------|
 | KRAS KD | < 1 μM | < 10 μM | < 100 μM | HELM-GPT XGBoost |
 | Permeability | > -5.0 | > -6.0 | > -6.5 | HELM-GPT RF |
-| Boltz-2 ensemble avg affinity | > 0.5 | > 0.0 | > -0.3 | Boltz-2 SMILES |
+| Boltz-2 ensemble avg affinity, log₁₀(IC₅₀/μM) | < -0.5 | < 0.0 | < 0.3 | Boltz-2 SMILES |
 | Boltz-2 ensemble avg prob | > 0.6 | > 0.5 | > 0.4 | Boltz-2 SMILES |
 | Ligand iPTM (Boltz-2) | > 0.80 | > 0.70 | > 0.60 | Boltz-2 SMILES |
 | AF3 pLDDT | > 0.85 | > 0.70 | > 0.60 | AlphaFold3 |
@@ -716,7 +716,7 @@ Present final results in this format:
 | Heavy atoms | {n_atoms} | - | - |
 | KRAS KD | {value} μM | < 10 | PASS/FAIL |
 | Permeability | {value} log cm/s | > -6.0 | PASS/FAIL |
-| Boltz-2 ensemble avg affinity | {value} | > 0.0 | PASS/FAIL/N/A |
+| Boltz-2 ensemble avg affinity | {value} log₁₀(IC₅₀/μM) | < 0.0 | PASS/FAIL/N/A |
 | Boltz-2 ensemble avg prob | {value} | > 0.5 | PASS/FAIL/N/A |
 | AF3 iPTM | {value} | > 0.60 | PASS/FAIL |
 | AF3 pLDDT | {value} | > 0.70 | PASS/FAIL |
@@ -751,7 +751,7 @@ Present final results in this format:
 - **validate_ligand_smiles failure:** SMILES may contain invalid chemistry; check RDKit parsing
 
 ### Phase 2A: Boltz-2 SMILES Affinity Issues
-- **All affinity heads negative:** Peptide may not bind as small molecule; rely on AF3 Track B results
+- **All affinity heads positive (> 0, i.e. IC₅₀ > 1 μM):** Peptide may not bind as small molecule; rely on AF3 Track B results
 - **Inconsistent ensemble heads:** Low confidence in prediction; weight AF3 + Gnina more heavily
 - **MSA timeout:** Use pre-computed MSA via `msa_path` parameter for faster reruns
 - **Ligand too large:** Should have been routed to Track B only (>128 heavy atoms)

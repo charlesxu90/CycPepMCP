@@ -25,7 +25,8 @@ from so a Boltz-2 value is never reported as AlphaFold3.
     + Gnina CNN (0.20) + Gnina Vina (0.20)
 
 Each metric is min-max normalized across the candidate set so the sub-scores
-combine on a common 0-1 scale; lower-is-better metrics (KD, Vina) are inverted.
+combine on a common 0-1 scale; lower-is-better metrics (KD, Vina and the
+Boltz-2 affinity, which is log10(IC50/uM)) are inverted.
 """
 import argparse
 import json
@@ -107,8 +108,11 @@ def main() -> int:
     df["n_vina"] = normalize(df["vina_affinity"].fillna(df["vina_affinity"].max()), higher_is_better=False)
 
     # Boltz-2 affinity terms exist only on the Boltz-2 track.
+    # aff_affinity_pred_value is log10(IC50/uM): LOWER is stronger binding, so
+    # it is inverted like KD and Vina, and a missing value is filled with the
+    # worst (highest) observed value rather than the best.
     if "aff" in weights:
-        df["n_aff"]  = normalize(df["aff_affinity_pred_value"].fillna(df["aff_affinity_pred_value"].min()), higher_is_better=True)
+        df["n_aff"]  = normalize(df["aff_affinity_pred_value"].fillna(df["aff_affinity_pred_value"].max()), higher_is_better=False)
         df["n_prob"] = normalize(df["aff_affinity_probability_binary"].fillna(df["aff_affinity_probability_binary"].min()), higher_is_better=True)
 
     df["composite"] = sum(w * df[f"n_{metric}"] for metric, w in weights.items())
